@@ -6124,11 +6124,8 @@ async function renderRankingScreen() {
   };
 
   const localFallbackRows = [
-    { name: gameState.playerName + " (あなた)", title: gameState.equippedTitle, score: myScore, isMe: true },
-    { name: "織田の軍師", score: 2450 },
-    { name: "紫式部推し", score: 1820 },
-    { name: "漢検マスター", score: 1340 }
-  ].sort((a, b) => b.score - a.score);
+    { name: gameState.playerName + " (あなた)", title: gameState.equippedTitle, score: myScore, isMe: true }
+  ];
 
   renderRows(localFallbackRows);
 
