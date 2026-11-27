@@ -4134,6 +4134,8 @@ function getTodayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+const MAX_HERO_LV = 30;
+
 function loadState() {
   const base = createInitialState();
   try {
@@ -4163,7 +4165,7 @@ function loadState() {
         const h = parsed.ownedHeroes[hm.id];
         if (h && typeof h === "object") {
           rebuilt[hm.id] = {
-            lv: clampInt(h.lv, 1, 99, 1),
+            lv: clampInt(h.lv, 1, MAX_HERO_LV, 1),
             exp: clampInt(h.exp, 0, 999999, 0),
             stage: clampInt(h.stage, 0, hm.stages.length - 1, 0),
             awake: Boolean(h.awake),
@@ -4405,18 +4407,26 @@ function addHeroExp(id, expAmount) {
   const owned = gameState.ownedHeroes[id];
   if (!owned) return;
   ensureHeroDefaults(owned);
+  if (owned.lv >= MAX_HERO_LV) {
+    owned.lv = MAX_HERO_LV;
+    owned.exp = 0;
+    return;
+  }
   owned.exp += expAmount;
   let leveled = false;
-  while (owned.exp >= getHeroNextExp(owned.lv) && owned.lv < 99) {
+  while (owned.exp >= getHeroNextExp(owned.lv) && owned.lv < MAX_HERO_LV) {
     owned.exp -= getHeroNextExp(owned.lv);
     owned.lv += 1;
     owned.freePts += 5;
     leveled = true;
     checkAutoEvolveOrAwake(id);
   }
+  if (owned.lv >= MAX_HERO_LV) owned.exp = 0;
   if (leveled) {
     SoundFX.evolve();
-    showToast(`🆙 Lv.${owned.lv} にアップ！自由振分 +5P！`);
+    showToast(owned.lv >= MAX_HERO_LV
+      ? `👑 最大レベル Lv.${MAX_HERO_LV} に到達！自由振分 +5P！`
+      : `🆙 Lv.${owned.lv} にアップ！自由振分 +5P！`);
   }
 }
 
@@ -4627,8 +4637,9 @@ function renderNurturePanelOnly() {
 
   const st = getHeroCurrentStage(selectedNurtureHeroId);
   const stats = getHeroComputedStats(selectedNurtureHeroId);
+  const isMaxLv = owned.lv >= MAX_HERO_LV;
   const nextExp = getHeroNextExp(owned.lv);
-  const expPct = Math.min(100, Math.round((owned.exp / nextExp) * 100));
+  const expPct = isMaxLv ? 100 : Math.min(100, Math.round((owned.exp / nextExp) * 100));
   const lvCost = owned.lv * 45;
 
   const hudName = document.getElementById("petriNameHud");
@@ -4657,7 +4668,7 @@ function renderNurturePanelOnly() {
     </div>
     <div style="margin-bottom:8px;">
       <div style="display:flex; justify-content:space-between; font-size:0.72rem; font-weight:800; color:#475569;">
-        <span>経験値 EXP</span><span>${owned.exp} / ${nextExp}</span>
+        <span>経験値 EXP</span><span>${isMaxLv ? `MAX (Lv.${MAX_HERO_LV}上限)` : `${owned.exp} / ${nextExp}`}</span>
       </div>
       <div class="stat-bar-bg" style="height:8px;"><div class="stat-bar-val" style="width:${expPct}%; background:#10b981;"></div></div>
     </div>
@@ -4689,7 +4700,7 @@ function renderNurturePanelOnly() {
       </div>`;
     }).join("")}
     <div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">
-      <button class="btn btn-emerald" id="btnPanelLvUp">⬆️ 資料でレベルアップ (${lvCost} 📜)</button>
+      <button class="btn btn-emerald" id="btnPanelLvUp" ${isMaxLv ? "disabled" : ""}>${isMaxLv ? `👑 最大レベル (Lv.${MAX_HERO_LV})` : `⬆️ 資料でレベルアップ (${lvCost} 📜)`}</button>
     </div>
   `;
 
@@ -4715,9 +4726,11 @@ function renderNurturePanelOnly() {
   });
 
   document.getElementById("btnPanelLvUp")?.addEventListener("click", () => {
+    if (owned.lv >= MAX_HERO_LV) return showToast(`すでに最大レベル (Lv.${MAX_HERO_LV}) です！`);
     if (gameState.intel < lvCost) return showToast("資料ポイントが足りません！");
     gameState.intel -= lvCost;
-    owned.lv += 1;
+    owned.lv = Math.min(MAX_HERO_LV, owned.lv + 1);
+    if (owned.lv >= MAX_HERO_LV) owned.exp = 0;
     owned.freePts += 5;
     checkAutoEvolveOrAwake(selectedNurtureHeroId);
     SoundFX.collect(); saveState(); updateHeaderUI(); renderNurturePanelOnly();
@@ -4855,6 +4868,7 @@ function openHeroDetailModal(id) {
   ensureHeroDefaults(owned);
   const st = getHeroCurrentStage(id);
   const stats = getHeroComputedStats(id);
+  const isMaxLv = owned.lv >= MAX_HERO_LV;
   const lvCost = owned.lv * 45;
 
   const html = `
@@ -4893,7 +4907,7 @@ function openHeroDetailModal(id) {
     </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
-      <button class="btn btn-emerald" id="btnHeroLvUp" style="flex:1;">⬆️ 資料でレベルUP (${lvCost} 📜)</button>
+      <button class="btn btn-emerald" id="btnHeroLvUp" style="flex:1;" ${isMaxLv ? "disabled" : ""}>${isMaxLv ? `👑 最大レベル (Lv.${MAX_HERO_LV})` : `⬆️ 資料でレベルUP (${lvCost} 📜)`}</button>
     </div>
   `;
 
@@ -4913,9 +4927,11 @@ function openHeroDetailModal(id) {
   });
 
   document.getElementById("btnHeroLvUp")?.addEventListener("click", () => {
+    if (owned.lv >= MAX_HERO_LV) return showToast(`すでに最大レベル (Lv.${MAX_HERO_LV}) です！`);
     if (gameState.intel < lvCost) return showToast("資料ポイントが足りません！");
     gameState.intel -= lvCost;
-    owned.lv += 1;
+    owned.lv = Math.min(MAX_HERO_LV, owned.lv + 1);
+    if (owned.lv >= MAX_HERO_LV) owned.exp = 0;
     owned.freePts += 5;
     checkAutoEvolveOrAwake(id);
     SoundFX.collect(); saveState(); updateHeaderUI(); renderNurtureScreen(); openHeroDetailModal(id);
@@ -6195,13 +6211,21 @@ function useInventoryItem(itemId) {
   const owned = gameState.ownedHeroes[targetId];
   if (!targetId || !owned) return showToast("先に育成対象を選んでください！");
   ensureHeroDefaults(owned);
-  gameState.items[itemId] -= 1;
   const name = getHeroCurrentStage(targetId).name;
+  if ((itemId === "scroll_exp" || itemId === "scroll_hi" || itemId === "elixir_lv") && owned.lv >= MAX_HERO_LV) {
+    return showToast(`${name} はすでに最大レベル (Lv.${MAX_HERO_LV}) です！`);
+  }
+  gameState.items[itemId] -= 1;
   if (itemId === "scroll_exp") { addHeroExp(targetId, 100); showToast(`${name} に兵法書を使用 (EXP +100)！`); }
   if (itemId === "scroll_hi")  { addHeroExp(targetId, 400); showToast(`${name} に秘伝の書を使用 (EXP +400)！`); }
   if (itemId === "elixir_lv")  {
-    owned.lv = Math.min(99, owned.lv + 5); owned.freePts += 25; checkAutoEvolveOrAwake(targetId);
-    showToast(`${name} が一気に Lv.${owned.lv} (+25P) に！`);
+    const prevLv = owned.lv;
+    owned.lv = Math.min(MAX_HERO_LV, owned.lv + 5);
+    const gainedLv = Math.max(0, owned.lv - prevLv);
+    if (owned.lv >= MAX_HERO_LV) owned.exp = 0;
+    owned.freePts += gainedLv * 5;
+    checkAutoEvolveOrAwake(targetId);
+    showToast(`${name} が一気に Lv.${owned.lv} (+${gainedLv * 5}P) に！`);
   }
   if (itemId === "drop_pts")   { owned.freePts += 15; showToast(`${name} の自由振分ポイント +15P！`); }
   if (itemId === "tuner_book") { owned.alloc.hp += 5; owned.alloc.atk += 5; showToast(`${name} のHP・攻撃が +5 強化！`); }
