@@ -4235,6 +4235,10 @@ function loadState() {
       }
     }
 
+    if (typeof parsed.nurtureHeroId === "string" && base.ownedHeroes[parsed.nurtureHeroId]) {
+      base.nurtureHeroId = parsed.nurtureHeroId;
+    }
+
     base.settings.muted = Boolean(parsed.settings?.muted);
   } catch (_) {}
   return base;
@@ -4621,10 +4625,27 @@ function initPetriLoop() {
   requestAnimationFrame(tick);
 }
 
-function renderNurtureScreen() {
-  if (!selectedNurtureHeroId || !gameState.ownedHeroes[selectedNurtureHeroId]) {
-    selectedNurtureHeroId = gameState.party[0] || Object.keys(gameState.ownedHeroes)[0];
+function getSelectedNurtureHeroId() {
+  if (selectedNurtureHeroId && gameState.ownedHeroes[selectedNurtureHeroId]) {
+    return selectedNurtureHeroId;
   }
+  if (gameState.nurtureHeroId && gameState.ownedHeroes[gameState.nurtureHeroId]) {
+    selectedNurtureHeroId = gameState.nurtureHeroId;
+    return selectedNurtureHeroId;
+  }
+  selectedNurtureHeroId = gameState.party[0] || Object.keys(gameState.ownedHeroes)[0];
+  return selectedNurtureHeroId;
+}
+
+function setSelectedNurtureHero(id, shouldSave = true) {
+  if (!id || !gameState.ownedHeroes[id]) return;
+  selectedNurtureHeroId = id;
+  gameState.nurtureHeroId = id;
+  if (shouldSave) saveState();
+}
+
+function renderNurtureScreen() {
+  getSelectedNurtureHeroId();
   renderNurturePanelOnly();
 }
 
@@ -4647,7 +4668,16 @@ function renderNurturePanelOnly() {
   if (hudName) hudName.textContent = `育成中：${st.name} (Lv.${owned.lv})`;
   if (hudStage) hudStage.textContent = hm.canEvolve ? `第${owned.stage + 1}形態 / 全${hm.stages.length}段階` : (owned.awake ? "🌟 名声覚醒済" : "完成型 (Lv.10で覚醒)");
 
-  // パーティ内の育成キャラ切替ミニタブ
+  // 所持中の全偉人ドロップダウン + パーティ内のクイック切替ミニタブ
+  const ownedSelectOpts = Object.keys(gameState.ownedHeroes).map(pid => {
+    const phm = getHeroMaster(pid);
+    const pst = getHeroCurrentStage(pid);
+    const po = gameState.ownedHeroes[pid];
+    if (!phm || !pst || !po) return "";
+    const inPartyMark = gameState.party.includes(pid) ? "・編成中" : "";
+    return `<option value="${escapeHtml(pid)}" ${pid === selectedNurtureHeroId ? "selected" : ""}>${phm.icon} ${escapeHtml(pst.name)} (Lv.${po.lv}${inPartyMark})</option>`;
+  }).join("");
+
   const switchTabs = gameState.party.map(pid => {
     const phm = getHeroMaster(pid);
     const pst = getHeroCurrentStage(pid);
@@ -4657,6 +4687,12 @@ function renderNurturePanelOnly() {
   }).join("");
 
   panel.innerHTML = `
+    <div style="margin-bottom:6px;">
+      <div style="font-size:0.72rem; font-weight:900; color:#b45309; margin-bottom:4px;">🌱 育成する偉人を選択（所持数: ${Object.keys(gameState.ownedHeroes).length}体）</div>
+      <select id="nurtureHeroSelect" style="width:100%; max-width:100%; box-sizing:border-box; padding:7px 10px; border-radius:10px; border:2px solid #f59e0b; background:#fffbeb; color:#0f172a; font-weight:800; font-size:0.84rem;">
+        ${ownedSelectOpts}
+      </select>
+    </div>
     <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">${switchTabs}</div>
     <div style="display:flex; gap:10px; align-items:center; margin-bottom:8px;">
       ${renderHeroAvatarHTML(hm)}
@@ -4704,9 +4740,18 @@ function renderNurturePanelOnly() {
     </div>
   `;
 
+  document.getElementById("nurtureHeroSelect")?.addEventListener("change", e => {
+    const nextId = e.target.value;
+    if (gameState.ownedHeroes[nextId]) {
+      setSelectedNurtureHero(nextId);
+      SoundFX.tap();
+      renderNurturePanelOnly();
+    }
+  });
+
   panel.querySelectorAll("[data-nurture-pick]").forEach(btn => {
     btn.addEventListener("click", () => {
-      selectedNurtureHeroId = btn.getAttribute("data-nurture-pick");
+      setSelectedNurtureHero(btn.getAttribute("data-nurture-pick"));
       SoundFX.tap();
       renderNurturePanelOnly();
     });
@@ -4822,20 +4867,32 @@ function renderPartyScreen() {
     return (sb.hp + sb.atk + sb.spd + sb.int) - (sa.hp + sa.atk + sa.spd + sa.int);
   });
 
+  const activeNurtureId = getSelectedNurtureHeroId();
   ownedIds.forEach(id => {
     const hm = getHeroMaster(id);
     const st = getHeroCurrentStage(id);
     const owned = gameState.ownedHeroes[id];
     const inParty = gameState.party.includes(id);
+    const isNurturing = activeNurtureId === id;
     const card = document.createElement("div");
     card.className = "hero-card" + (inParty ? " selected" : "");
+    if (isNurturing) card.style.boxShadow = "0 0 0 2px #10b981";
     card.innerHTML = `
       <span class="evo-badge ${hm.canEvolve ? "" : "fixed"}">${hm.canEvolve ? `進化 ${owned.stage + 1}/${hm.stages.length}` : (owned.awake ? "覚醒済" : "完成型")}</span>
       ${renderHeroAvatarHTML(hm)}
       <span class="subject-chip" style="border:1px solid ${SUBJECTS[hm.subject].color};">${SUBJECTS[hm.subject].icon} ${SUBJECTS[hm.subject].name}</span>
       <div style="font-weight:900; font-size:0.9rem; text-align:center;">${escapeHtml(st.name)}</div>
-      <div style="font-size:0.72rem; color:var(--text-sub);">Lv.${owned.lv} ${inParty ? "・編成中" : ""}</div>
+      <div style="font-size:0.72rem; color:var(--text-sub); text-align:center;">Lv.${owned.lv}${inParty ? "・編成中" : ""}${isNurturing ? "・🌱育成中" : ""}</div>
+      <button class="btn btn-sm ${isNurturing ? "btn-emerald" : "btn-ghost"}" style="width:100%; margin-top:4px; font-size:0.7rem; padding:3px 6px;" data-pick-nurture="${escapeHtml(id)}">${isNurturing ? "🌱 シャーレ育成中" : "🌱 育成対象にする"}</button>
     `;
+    card.querySelector("[data-pick-nurture]")?.addEventListener("click", e => {
+      e.stopPropagation();
+      setSelectedNurtureHero(id);
+      SoundFX.tap();
+      renderPartyScreen();
+      renderNurturePanelOnly();
+      showToast(`🌱 ${st.name} をシャーレの育成対象にセットしました！`);
+    });
     card.addEventListener("click", () => {
       if (activePartySlotIndex !== null) {
         SoundFX.tap();
@@ -4908,10 +4965,20 @@ function openHeroDetailModal(id) {
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
       <button class="btn btn-emerald" id="btnHeroLvUp" style="flex:1;" ${isMaxLv ? "disabled" : ""}>${isMaxLv ? `👑 最大レベル (Lv.${MAX_HERO_LV})` : `⬆️ 資料でレベルUP (${lvCost} 📜)`}</button>
+      <button class="btn ${getSelectedNurtureHeroId() === id ? "btn-gold" : "btn-indigo"}" id="btnHeroSetNurture" style="flex:1;">${getSelectedNurtureHeroId() === id ? "🌱 シャーレ育成中" : "🌱 シャーレで育成する"}</button>
     </div>
   `;
 
   openModal(`${st.name} の詳細・育成`, html);
+
+  document.getElementById("btnHeroSetNurture")?.addEventListener("click", () => {
+    setSelectedNurtureHero(id);
+    SoundFX.tap();
+    renderNurtureScreen();
+    renderPartyScreen();
+    openHeroDetailModal(id);
+    showToast(`🌱 ${st.name} をシャーレの育成対象にセットしました！`);
+  });
 
   document.querySelectorAll("[data-m-alloc]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -6202,7 +6269,8 @@ const SHOP_ITEMS = [
   { id: "scroll_hi",  icon: "📕", name: "秘伝の書 ×1", desc: "育成中の偉人に経験値 EXP +400 を一気付与！", cost: 650, color: "#0284c7", bg: "#f0f9ff" },
   { id: "elixir_lv",  icon: "👑", name: "極限編纂書 ×1", desc: "対象偉人を一気に【Lv.+5 UP】させる秘宝！", cost: 1500, color: "#d97706", bg: "#fffbeb" },
   { id: "drop_pts",   icon: "💡", name: "才覚の雫 ×1", desc: "自由ステータス振分ポイント +15P を追加！", cost: 800, color: "#7c3aed", bg: "#faf5ff" },
-  { id: "tuner_book", icon: "🎭", name: "万能教本 ×1", desc: "対象偉人のHP・攻撃振分を各 +5 永久強化！", cost: 1200, color: "#e11d48", bg: "#fff1f2" }
+  { id: "tuner_book", icon: "🎭", name: "万能教本 ×1", desc: "対象偉人のHP・攻撃振分を各 +5 永久強化！", cost: 1200, color: "#e11d48", bg: "#fff1f2" },
+  { id: "koban_pack_25", icon: "🪙", name: "メダル ×25", desc: "ガチャや交換所で使えるメダルを25枚獲得！", cost: 1000, color: "#f59e0b", bg: "#fffbeb", isCurrency: true, grantKoban: 25 }
 ];
 
 function useInventoryItem(itemId) {
@@ -6236,7 +6304,7 @@ function renderInventoryScreen() {
   document.getElementById("invIntelText").textContent = gameState.intel.toLocaleString();
   document.getElementById("invMedalText").textContent = gameState.koban.toLocaleString();
   const grid = document.getElementById("inventoryGridArea");
-  grid.innerHTML = SHOP_ITEMS.map(it => {
+  grid.innerHTML = SHOP_ITEMS.filter(it => !it.isCurrency).map(it => {
     const cnt = gameState.items[it.id] || 0;
     return `
       <div class="card" style="border-color:${it.color}; background:linear-gradient(180deg,#ffffff,${it.bg}); display:flex; flex-direction:column; gap:7px;">
@@ -6270,9 +6338,15 @@ function renderShopScreen() {
       if (!it) return;
       if (gameState.intel < it.cost) return showToast("資料が足りません！");
       gameState.intel -= it.cost;
-      gameState.items[it.id] = (gameState.items[it.id] || 0) + 1;
-      SoundFX.collect(); saveState(); updateHeaderUI(); renderShopScreen();
-      showToast(`${it.name.replace(" ×1", "")} を購入し「もちもの」へ送りました！`);
+      if (it.grantKoban) {
+        gameState.koban += it.grantKoban;
+        SoundFX.collect(); saveState(); updateHeaderUI(); renderShopScreen();
+        showToast(`🪙 メダル ×${it.grantKoban} を獲得しました！`);
+      } else {
+        gameState.items[it.id] = (gameState.items[it.id] || 0) + 1;
+        SoundFX.collect(); saveState(); updateHeaderUI(); renderShopScreen();
+        showToast(`${it.name.replace(" ×1", "")} を購入し「もちもの」へ送りました！`);
+      }
     });
   });
 }
