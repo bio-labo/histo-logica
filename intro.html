@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ヒスト・ロジカ (HISTO LOGICA) 公式ポータル ｜ 文系偉人育成＆戦略クイズバトル</title>
+<meta name="description" content="日本史・世界史・地理・公民・現代文・古文・漢文・漢字の全8教科×2,250問を収録！全24偉人を育成し、4桁ルームのオンラインリアルタイム5問早押しバトルに挑む文系学習RPG。完全無料・登録不要。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ヒスト・ロジカ (HISTO LOGICA) 公式紹介サイト">
+<meta property="og:description" content="文系全8教科×2,250問！4段階の難易度選択＆全24偉人育成×オンライン5問早押し対戦がブラウザで今すぐ遊べる！">
+<meta name="theme-color" content="#140906">
+<style>
+  :root {
+    --bg-dark: #140906;
+    --bg-card: rgba(34, 18, 12, 0.86);
+    --border-color: rgba(245, 158, 11, 0.3);
+    --amber: #f59e0b;
+    --gold: #fbbf24;
+    --crimson: #b91c1c;
+    --emerald: #10b981;
+    --indigo: #6366f1;
+    --text-primary: #fffbeb;
+    --text-secondary: #fde68a;
+    --text-muted: #d6b89c;
+    --font-sans: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Meiryo", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-dark);
+    color: var(--text-primary);
+    line-height: 1.65;
+    overflow-x: hidden;
+    position: relative;
+    background-image:
+      radial-gradient(circle at 18% 15%, rgba(180, 83, 9, 0.25) 0%, transparent 45%),
+      radial-gradient(circle at 82% 45%, rgba(153, 27, 27, 0.22) 0%, transparent 45%),
+      radial-gradient(circle at 45% 90%, rgba(217, 119, 6, 0.16) 0%, transparent 50%);
+    background-attachment: fixed;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 🌟 ナビバー */
+  .navbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(20, 9, 6, 0.9);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .nav-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    gap: 10px;
+  }
+
+  .nav-left { display: flex; align-items: center; gap: 10px; }
+
+  .btn-back-portal {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    text-decoration: none;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .btn-back-portal:hover { background: rgba(251, 191, 36, 0.25); color: #fff; }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--text-primary);
+    font-weight: 900;
+    font-size: 1.05rem;
+  }
+
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+    object-fit: cover;
+  }
+
+  .brand-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, #fffbeb 0%, #fbbf24 55%, #f59e0b 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .brand-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #b45309, #991b1b);
+    color: #fff;
+    -webkit-text-fill-color: #fff;
+    font-size: 0.68rem;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    list-style: none;
+  }
+  .nav-links a {
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 700;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: #fff; }
+
+  .btn-nav-play {
+    background: linear-gradient(135deg, #f59e0b, #b45309);
+    color: #fff !important;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-weight: 900 !important;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+    text-decoration: none;
+  }
+
+  .mobile-quick-nav {
+    display: none;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 8px 20px 10px;
+    border-top: 1px solid rgba(251, 191, 36, 0.12);
+    scrollbar-width: none;
+  }
+  .mobile-quick-nav::-webkit-scrollbar { display: none; }
+  .mobile-quick-nav a {
+    flex-shrink: 0;
+    background: rgba(46, 24, 16, 0.85);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    text-decoration: none;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+  }
+
+  /* 🚀 ヒーロー */
+  .hero { padding: 56px 0 64px; }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 44px;
+    align-items: center;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    color: #fde68a;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    margin-bottom: 18px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2rem, 4.4vw, 3.3rem);
+    font-weight: 900;
+    line-height: 1.18;
+    margin-bottom: 18px;
+  }
+
+  .hero h1 .hl {
+    background: linear-gradient(90deg, #fde68a, #f59e0b, #fb7185);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero-desc {
+    font-size: 1.02rem;
+    color: var(--text-muted);
+    margin-bottom: 26px;
+    max-width: 560px;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #f59e0b, #b45309);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 900;
+    font-size: 1rem;
+    padding: 14px 28px;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(245, 158, 11, 0.38);
+    transition: transform 0.2s;
+  }
+  .btn-primary:hover { transform: translateY(-2px); }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(46, 24, 16, 0.85);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    text-decoration: none;
+    font-weight: 800;
+    font-size: 0.96rem;
+    padding: 14px 22px;
+    border-radius: 14px;
+  }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    background: rgba(34, 18, 12, 0.8);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 14px 16px;
+  }
+  .stat-item strong { display: block; font-size: 1.25rem; font-weight: 900; color: var(--gold); }
+  .stat-item span { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; }
+
+  .hero-visual-card {
+    background: linear-gradient(145deg, rgba(46, 24, 16, 0.92), rgba(20, 9, 6, 0.96));
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: 26px;
+    padding: 28px;
+    text-align: center;
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55);
+  }
+
+  .hero-icon-big {
+    width: 148px;
+    height: 148px;
+    border-radius: 34px;
+    box-shadow: 0 14px 36px rgba(245, 158, 11, 0.35);
+    margin: 0 auto 18px;
+    display: block;
+  }
+
+  .hero-mini-pills {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .mini-pill {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.32);
+    color: #fde68a;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 800;
+  }
+
+  /* 共通セクション */
+  .section-wrap { padding: 54px 0; }
+  .section-head { text-align: center; margin-bottom: 34px; }
+  .section-badge {
+    display: inline-block;
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    color: var(--gold);
+    font-size: 0.72rem;
+    font-weight: 900;
+    padding: 4px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+  .section-title { font-size: clamp(1.5rem, 3.2vw, 2.2rem); font-weight: 900; margin-bottom: 10px; }
+  .section-desc { color: var(--text-muted); font-size: 0.94rem; max-width: 660px; margin: 0 auto; }
+
+  /* 📚 8教科ラインナップ */
+  .subjects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 18px;
+  }
+
+  .subject-group-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 22px;
+    padding: 24px;
+  }
+  .subject-group-card h3 {
+    font-size: 1.15rem;
+    font-weight: 900;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .q-count-pill {
+    font-size: 0.76rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.18);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.35);
+  }
+  .subj-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+  .subj-pill {
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    color: #fffbeb;
+  }
+  .subj-desc { font-size: 0.86rem; color: var(--text-muted); }
+
+  /* 🎚️ 4段階難易度セレクト */
+  .diff-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-top: 24px;
+  }
+  .diff-card {
+    background: rgba(34, 18, 12, 0.85);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .diff-card h4 { font-size: 0.96rem; font-weight: 900; color: var(--gold); margin-bottom: 4px; }
+  .diff-card p { font-size: 0.82rem; color: var(--text-muted); }
+
+  /* ⚙️ 機能カード */
+  .feat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .feat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 20px;
+  }
+  .feat-card h4 { font-size: 1.02rem; font-weight: 900; margin-bottom: 6px; color: #fde68a; }
+  .feat-card p { font-size: 0.85rem; color: var(--text-muted); }
+
+  /* ⚡ お試しクイズ */
+  .quiz-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+  }
+  .sample-question-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 22px;
+  }
+  .sample-q-badge {
+    display: inline-block;
+    font-size: 0.74rem;
+    font-weight: 900;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+    color: #fff;
+  }
+  .sample-q-text { font-size: 0.96rem; font-weight: 800; margin-bottom: 14px; }
+  .sample-choices { display: flex; flex-direction: column; gap: 8px; }
+  .sample-choice-btn {
+    text-align: left;
+    background: rgba(46, 24, 16, 0.9);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    color: var(--text-primary);
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .sample-choice-btn:hover:not(:disabled) { border-color: var(--gold); background: rgba(180, 83, 9, 0.28); }
+  .sample-choice-btn.correct { border-color: #10b981; background: rgba(16, 185, 129, 0.22); }
+  .sample-choice-btn.wrong { border-color: #ef4444; background: rgba(239, 68, 68, 0.22); }
+  .sample-feedback {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: none;
+  }
+  .sample-feedback.show { display: block; }
+  .sample-feedback.ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+  .sample-feedback.ng { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+
+  /* ❓ FAQ */
+  .faq-list { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .faq-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .faq-q {
+    padding: 16px 20px;
+    font-weight: 800;
+    font-size: 0.96rem;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .faq-a {
+    display: none;
+    padding: 0 20px 16px;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+  .faq-item.open .faq-a { display: block; }
+
+  /* 🏁 下部CTA */
+  .cta-box {
+    background: linear-gradient(135deg, rgba(180, 83, 9, 0.28), rgba(153, 27, 27, 0.28));
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    border-radius: 26px;
+    padding: 40px 24px;
+    text-align: center;
+  }
+  .cta-box h2 { font-size: 1.7rem; font-weight: 900; margin-bottom: 10px; }
+  .cta-box p { color: var(--text-secondary); font-size: 0.94rem; margin-bottom: 22px; }
+
+  .footer {
+    border-top: 1px solid var(--border-color);
+    padding: 28px 0 40px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+  .footer-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; margin: 10px 0; }
+  .footer-links a { color: var(--text-secondary); text-decoration: none; font-weight: 700; }
+
+  @media (max-width: 860px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+    .nav-links { display: none; }
+    .mobile-quick-nav { display: flex; }
+  }
+</style>
+</head>
+<body>
+
+<header class="navbar">
+  <div class="container nav-inner">
+    <div class="nav-left">
+      <a href="#" onclick="openLogicaPortal(); return false;" class="btn-back-portal">🏠 ポータルへ</a>
+      <a href="#" class="brand">
+        <img id="navHistoIcon" class="brand-icon" alt="ヒスト・ロジカ">
+        <span class="brand-text">HISTO LOGICA <span class="brand-badge">Ver 1.0</span></span>
+      </a>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#subjects">8教科・2,250問</a></li>
+      <li><a href="#features">育成＆通信対戦</a></li>
+      <li><a href="#quiz">お試しクイズ</a></li>
+      <li><a href="#faq">よくある質問</a></li>
+      <li><a href="index.html" class="btn-nav-play">📜 今すぐプレイ</a></li>
+    </ul>
+  </div>
+  <nav class="mobile-quick-nav" aria-label="クイックナビ">
+    <a href="#subjects">📚 8教科・2,250問</a>
+    <a href="#features">⚔️ 偉人育成＆対戦</a>
+    <a href="#quiz">⚡ お試しクイズ</a>
+    <a href="#faq">❓ FAQ</a>
+    <a href="index.html">📜 プレイする</a>
+  </nav>
+</header>
+
+<main>
+  <!-- 🚀 ヒーロー -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="hero-eyebrow">📜 文系全8教科 × 偉人育成 × リアルタイム早押しバトル</div>
+        <h1>歴史も国語も、<br><span class="hl">偉人と挑む戦略バトル！</span></h1>
+        <p class="hero-desc">
+          日本史・世界史・地理・公民・現代文・古文・漢文・漢字の全8教科から<strong>計2,250問</strong>を収録。
+          <strong>全24体の描き下ろし偉人</strong>を育てて強化し、4桁ルームのオンライン5問早押し対戦で全国のライバルと知力を競おう！
+        </p>
+        <div class="hero-actions">
+          <a href="index.html" class="btn-primary">📜 ヒスト・ロジカを起動する ➔</a>
+          <a href="#subjects" class="btn-secondary">📚 収録8教科を見る</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-item"><strong>2,250問</strong><span>文系8教科プール</span></div>
+          <div class="stat-item"><strong>8教科</strong><span>社会4＋国語3＋漢字</span></div>
+          <div class="stat-item"><strong>24偉人</strong><span>400px描き下ろし</span></div>
+          <div class="stat-item"><strong>4段階</strong><span>難易度セレクト</span></div>
+        </div>
+      </div>
+
+      <div class="hero-visual-card">
+        <img id="heroHistoIcon" class="hero-icon-big" alt="ヒスト・ロジカ アイコン">
+        <h2 style="font-size:1.3rem; font-weight:900; color:#fde68a;">HISTO LOGICA</h2>
+        <p style="font-size:0.86rem; color:var(--text-muted); margin-top:6px;">
+          教科書基礎から難関大学入試レベルまで。<br>文系の知識を武器に変える本格学習RPG！
+        </p>
+        <div class="hero-mini-pills">
+          <span class="mini-pill">🆓 完全無料</span>
+          <span class="mini-pill">⚡ 登録不要</span>
+          <span class="mini-pill">🌐 4桁通信対戦</span>
+          <span class="mini-pill">🏆 全国ランキング</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 📚 8教科 × 4段階難易度 -->
+  <section id="subjects" class="container section-wrap">
+    <div class="section-head">
+      <span class="section-badge">8 SUBJECTS &amp; 2,250 QUESTIONS</span>
+      <h2 class="section-title">文系全8教科 × 2,250問を完全収録</h2>
+      <p class="section-desc">定期テスト対策の基礎から共通テスト・難関大入試まで、レベルに合わせた出題が可能！</p>
+    </div>
+
+    <div class="subjects-grid">
+      <div class="subject-group-card">
+        <h3><span>🏛️ 社会4教科</span><span class="q-count-pill">計 1,080問</span></h3>
+        <div class="subj-pills">
+          <span class="subj-pill">⛩️ 日本史</span>
+          <span class="subj-pill">🌍 世界史</span>
+          <span class="subj-pill">🗺️ 地理</span>
+          <span class="subj-pill">⚖️ 公民</span>
+        </div>
+        <p class="subj-desc">時代背景や因果関係、世界の地形・統計、政治経済・憲法まで入試頻出テーマを網羅。</p>
+      </div>
+
+      <div class="subject-group-card">
+        <h3><span>📖 国語3教科</span><span class="q-count-pill">計 810問</span></h3>
+        <div class="subj-pills">
+          <span class="subj-pill">📝 現代文</span>
+          <span class="subj-pill">🎋 古文</span>
+          <span class="subj-pill">🀄 漢文</span>
+        </div>
+        <p class="subj-desc">評論文の重要語彙・表現技法、古文単語・助動詞・敬語、漢文句法・返り点まで徹底対策。</p>
+      </div>
+
+      <div class="subject-group-card">
+        <h3><span>🖌️ 漢字・熟語</span><span class="q-count-pill">計 360問</span></h3>
+        <div class="subj-pills">
+          <span class="subj-pill">✍️ 読み・書き</span>
+          <span class="subj-pill">📜 四字熟語</span>
+          <span class="subj-pill">💬 慣用表現</span>
+        </div>
+        <p class="subj-desc">共通テストや私大入試で差がつく難読漢字・同音異義語・四字熟語をテンポよく演習。</p>
+      </div>
+    </div>
+
+    <div class="diff-grid">
+      <div class="diff-card">
+        <h4>🎲 全難易度ミックス</h4>
+        <p>基礎から応用までバランス良く出題。総合力を鍛えたいときに最適。</p>
+      </div>
+      <div class="diff-card">
+        <h4>🌱 教科書基礎</h4>
+        <p>まずはここから！定期テストや基礎固めにぴったりの重要事項を出題。</p>
+      </div>
+      <div class="diff-card">
+        <h4>📘 標準・共通テスト</h4>
+        <p>共通テスト〜中堅私大レベル。思考力や史料・文脈の読み取り力を養成。</p>
+      </div>
+      <div class="diff-card">
+        <h4>🔥 難関・大学入試</h4>
+        <p>難関国公立・早慶レベルの高難度問題に挑戦！ハイスコア狙いにもおすすめ。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ⚔️ 偉人育成＆通信対戦 -->
+  <section id="features" class="container section-wrap">
+    <div class="section-head">
+      <span class="section-badge">GREAT FIGURES &amp; ONLINE BATTLE</span>
+      <h2 class="section-title">全24偉人育成 × リアルタイム通信対戦</h2>
+      <p class="section-desc">問題を解くほど偉人が強くなり、全国のプレイヤーや友達との早押しバトルが白熱する！</p>
+    </div>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <h4>👑 全24体の描き下ろし偉人</h4>
+        <p>歴史を動かした国内外の偉人たちが400×400pxの高精細イラストで登場！クイズ報酬で育成＆進化させよう。</p>
+      </div>
+      <div class="feat-card">
+        <h4>⚡ 4桁ルーム 5問早押し対戦</h4>
+        <p>4桁の合言葉ルームを作成して友達とリアルタイムマッチング！同じ5問を同時に解いてスピード×正解率で勝負。</p>
+      </div>
+      <div class="feat-card">
+        <h4>🏆 Firebase 全国ランキング</h4>
+        <p>獲得スコアを全国のプレイヤーとランキングで競える！フレンド検索＆オンライン対戦にも対応。</p>
+      </div>
+      <div class="feat-card">
+        <h4>🆓 課金ゼロ・登録不要</h4>
+        <p>メールアドレス登録や課金要素は一切なし。スマホでもPCでもブラウザを開くだけですぐにスタート！</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ⚡ お試しクイズ -->
+  <section id="quiz" class="container section-wrap">
+    <div class="section-head">
+      <span class="section-badge">TRY SAMPLE QUIZ</span>
+      <h2 class="section-title">文系クイズに今すぐ挑戦！</h2>
+    </div>
+    <div class="quiz-grid">
+      <div class="sample-question-box">
+        <span class="sample-q-badge" style="background:#b45309;">日本史</span>
+        <div class="sample-q-text">1185年、源平合戦の最後の舞台となり、平家が滅亡した山口県下関市付近の海戦は？</div>
+        <div class="sample-choices">
+          <button type="button" class="sample-choice-btn" onclick="answerSampleQuiz(this, true, '正解！壇ノ浦の戦いで平家が滅亡し、源頼朝による鎌倉幕府成立へと繋がりました。')">壇ノ浦の戦い</button>
+          <button type="button" class="sample-choice-btn" onclick="answerSampleQuiz(this, false, '一ノ谷の戦いは1184年の戦いです。1185年の最終決戦は「壇ノ浦の戦い」だよ！')">一ノ谷の戦い</button>
+          <button type="button" class="sample-choice-btn" onclick="answerSampleQuiz(this, false, '倶利伽羅峠の戦いは1183年に木曽義仲が平氏を破った戦いです。正解は「壇ノ浦の戦い」！')">倶利伽羅峠の戦い</button>
+        </div>
+        <div class="sample-feedback"></div>
+      </div>
+
+      <div class="sample-question-box">
+        <span class="sample-q-badge" style="background:#991b1b;">古文</span>
+        <div class="sample-q-text">古文単語「あさまし」が持つ、現代語の「浅ましい」とは異なる本来の中心的な意味は？</div>
+        <div class="sample-choices">
+          <button type="button" class="sample-choice-btn" onclick="answerSampleQuiz(this, true, '正解！「驚きあきれるほどだ」が原義で、良いことにも悪いことにも使われる最重要古文単語です！')">驚きあきれるほどだ</button>
+          <button type="button" class="sample-choice-btn" onclick="answerSampleQuiz(this, false, '「かわいそうだ・残念だ」の意味が強いのは「あはれなり」や「くちをし」などです。')">とてもかわいそうだ</button>
+          <button type="button" class="sample-choice-btn" onclick="answerSampleQuiz(this, false, '現代語の印象に引っ張られやすい引っ掛け！古文では良い意味の驚きにも使います。')">卑しくて見苦しい</button>
+        </div>
+        <div class="sample-feedback"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ❓ FAQ -->
+  <section id="faq" class="container section-wrap">
+    <div class="section-head">
+      <span class="section-badge">FAQ</span>
+      <h2 class="section-title">よくある質問</h2>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)"><span>Q. 本当に無料で全2,250問遊べますか？</span><span>＋</span></div>
+        <div class="faq-a">A. はい、完全無料です！ガチャや偉人の育成、オンライン早押し対戦まですべてゲーム内プレイのみで楽しめます。</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)"><span>Q. どんなレベルの人に向けた問題ですか？</span><span>＋</span></div>
+        <div class="faq-a">A. 「教科書基礎」「標準・共通テスト」「難関・大学入試」「全難易度ミックス」の4段階から選べるため、中高生の定期テスト対策から受験生の総仕上げまで幅広く活用できます。</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)"><span>Q. 友達とオンライン対戦するにはどうすればいいですか？</span><span>＋</span></div>
+        <div class="faq-a">A. ゲーム内のオンライン対戦メニューから4桁のルーム番号を作成し、友達に共有するだけでリアルタイムの5問早押しバトルが始められます。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 🏁 CTA -->
+  <section class="container section-wrap">
+    <div class="cta-box">
+      <h2>さあ、知力と偉人で時代を駆け抜けよう！</h2>
+      <p>完全無料・登録不要・インストール不要。ブラウザから今すぐ『ヒスト・ロジカ』を始められます。</p>
+      <a href="index.html" class="btn-primary">📜 ヒスト・ロジカをプレイする ➔</a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div style="font-weight:900; color:#fffbeb;">HISTO LOGICA ｜ ヒスト・ロジカ</div>
+    <div class="footer-links">
+      <a href="#" onclick="openLogicaPortal(); return false;">🏠 ロジカ・ポータルへ戻る</a>
+      <a href="#subjects">8教科・2,250問</a>
+      <a href="#features">偉人育成＆対戦</a>
+      <a href="index.html">ゲームを起動</a>
+    </div>
+    <div>&copy; 2026 LOGICA Project. All Rights Reserved.</div>
+  </div>
+</footer>
+
+<script>
+/* 📜 ヒスト・ロジカ 公式アイコン生成（icon.html準拠） */
+function createHistoIconDataUrl() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.scale(0.5, 0.5);
+  const W = 1024, H = 1024, R = 224;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(R, 0); ctx.lineTo(W - R, 0); ctx.quadraticCurveTo(W, 0, W, R);
+  ctx.lineTo(W, H - R); ctx.quadraticCurveTo(W, H, W - R, H);
+  ctx.lineTo(R, H); ctx.quadraticCurveTo(0, H, 0, H - R);
+  ctx.lineTo(0, R); ctx.quadraticCurveTo(0, 0, R, 0);
+  ctx.closePath();
+  ctx.clip();
+
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0.0, '#6b1d14');
+  bgGrad.addColorStop(0.48, '#b45309');
+  bgGrad.addColorStop(1.0, '#f59e0b');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.fillRect(0, 0, W, H / 2);
+
+  // 古書の表紙
+  const coverGrad = ctx.createLinearGradient(154, 348, 870, 782);
+  coverGrad.addColorStop(0, '#78350f');
+  coverGrad.addColorStop(1, '#451a03');
+  ctx.beginPath(); ctx.roundRect(154, 348, 716, 434, 28);
+  ctx.fillStyle = coverGrad; ctx.fill();
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)'; ctx.lineWidth = 7; ctx.stroke();
+
+  // 左ページ
+  const pageLeftGrad = ctx.createLinearGradient(184, 348, 512, 742);
+  pageLeftGrad.addColorStop(0, '#fffbeb'); pageLeftGrad.addColorStop(1, '#fde68a');
+  ctx.beginPath();
+  ctx.moveTo(186, 366); ctx.quadraticCurveTo(348, 326, 512, 382);
+  ctx.lineTo(512, 738); ctx.quadraticCurveTo(348, 686, 186, 720); ctx.closePath();
+  ctx.fillStyle = pageLeftGrad; ctx.fill();
+
+  // 右ページ
+  const pageRightGrad = ctx.createLinearGradient(512, 348, 840, 742);
+  pageRightGrad.addColorStop(0, '#fde68a'); pageRightGrad.addColorStop(1, '#fcd34d');
+  ctx.beginPath();
+  ctx.moveTo(512, 382); ctx.quadraticCurveTo(676, 326, 838, 366);
+  ctx.lineTo(838, 720); ctx.quadraticCurveTo(676, 686, 512, 738); ctx.closePath();
+  ctx.fillStyle = pageRightGrad; ctx.fill();
+
+  // 赤いしおり紐
+  ctx.beginPath();
+  ctx.moveTo(500, 688); ctx.lineTo(500, 846); ctx.lineTo(524, 818);
+  ctx.lineTo(548, 846); ctx.lineTo(548, 688); ctx.closePath();
+  ctx.fillStyle = '#dc2626'; ctx.fill();
+
+  // 羽ペン
+  ctx.save();
+  ctx.translate(585, 510);
+  ctx.rotate(-42 * Math.PI / 180);
+  ctx.beginPath();
+  ctx.moveTo(-220, 0);
+  ctx.bezierCurveTo(-170, -82, 40, -104, 240, -12);
+  ctx.bezierCurveTo(210, 42, 65, 76, -155, 32);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-250, 4); ctx.quadraticCurveTo(-40, -10, 232, -8);
+  ctx.strokeStyle = '#d97706'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-250, 4); ctx.lineTo(-298, 12); ctx.lineTo(-244, -10); ctx.closePath();
+  ctx.fillStyle = '#fde047'; ctx.fill();
+  ctx.restore();
+
+  // キラキラ
+  [[210, 210, 28, 'rgba(254, 240, 138, 0.94)'], [810, 200, 34, 'rgba(255, 255, 255, 0.92)']].forEach(([cx, cy, s, col]) => {
+    ctx.save(); ctx.translate(cx, cy); ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, -s); ctx.quadraticCurveTo(0, 0, s, 0);
+    ctx.quadraticCurveTo(0, 0, 0, s); ctx.quadraticCurveTo(0, 0, -s, 0);
+    ctx.quadraticCurveTo(0, 0, 0, -s); ctx.fill(); ctx.restore();
+  });
+
+  ctx.restore();
+  return c.toDataURL('image/png');
+}
+
+function answerSampleQuiz(btn, isCorrect, explanation) {
+  const box = btn.closest('.sample-question-box');
+  if (!box) return;
+  box.querySelectorAll('.sample-choice-btn').forEach(b => { b.disabled = true; });
+  btn.classList.add(isCorrect ? 'correct' : 'wrong');
+  const fb = box.querySelector('.sample-feedback');
+  if (fb) {
+    fb.className = 'sample-feedback show ' + (isCorrect ? 'ok' : 'ng');
+    fb.textContent = `${isCorrect ? '⭕ ' : '❌ '}${explanation}`;
+  }
+}
+
+function toggleFaq(el) { el.parentElement.classList.toggle('open'); }
+
+function openLogicaPortal() {
+  const isLocal = window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  window.location.href = isLocal ? '../ロジカ・ポータル/index.html' : 'https://bio-labo.github.io/';
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const iconUrl = createHistoIconDataUrl();
+  document.getElementById('navHistoIcon').src = iconUrl;
+  document.getElementById('heroHistoIcon').src = iconUrl;
+});
+</script>
+</body>
+</html>
