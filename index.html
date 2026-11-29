@@ -5258,11 +5258,13 @@ function startOnlineArenaBattle(roomData) {
 
   const role = onlineBattleSession.role;
   const oppRole = role === "host" ? "guest" : "host";
+  const me = roomData?.[role] || {};
   const opp = roomData?.[oppRole] || {};
   const questions = Array.isArray(roomData?.questions) ? roomData.questions : [];
   const subj = roomData?.subject || "all";
   const subjLabel = subj === "all" ? "🌈 全8教科ミックス" : `${SUBJECTS[subj]?.icon || "📜"} ${SUBJECTS[subj]?.name || subj}`;
-  const baseEnemyHp = Math.max(200, Math.round((teamAtk / partyIds.length) * 3.5));
+  const myMaxHp = clampInt(me.maxHp, 100, 99999, Math.max(100, teamHp));
+  const oppMaxHp = clampInt(opp.maxHp, 100, 99999, 300);
 
   activeBattle = {
     online: true,
@@ -5270,18 +5272,19 @@ function startOnlineArenaBattle(roomData) {
     mode: "通信対戦",
     diff: "standard",
     diffInfo: DIFFICULTY_DEFS[2],
-    playerHp: teamHp,
-    playerMaxHp: teamHp,
+    playerHp: clampInt(me.hp, 0, myMaxHp, myMaxHp),
+    playerMaxHp: myMaxHp,
     teamAtk: Math.floor(teamAtk / partyIds.length),
     enemyWave: 1,
     enemyMaxWave: 1,
-    enemyHp: baseEnemyHp,
-    enemyMaxHp: baseEnemyHp,
+    enemyHp: clampInt(opp.hp, 0, oppMaxHp, oppMaxHp),
+    enemyMaxHp: oppMaxHp,
     combo: 0,
     spGauge: 0,
     queue: questions,
-    qIdx: 0,
-    onlineScore: 0,
+    qIdx: Math.max(clampInt(me.idx, 0, questions.length, 0), clampInt(opp.idx, 0, questions.length, 0)),
+    currentQIdx: 0,
+    onlineScore: clampInt(me.score, 0, 9999, 0),
     oppName: sanitizePlainText(opp.name, 16) || "対戦相手",
     oppScore: clampInt(opp.score, 0, 9999, 0),
     oppIdx: clampInt(opp.idx, 0, questions.length, 0),
@@ -5305,15 +5308,15 @@ function updateBattleHUD() {
   document.getElementById("playerHpBar").style.width = pPct + "%";
   document.getElementById("playerHpText").textContent = `${activeBattle.playerHp}/${activeBattle.playerMaxHp}`;
   document.getElementById("enemyHpBar").style.width = ePct + "%";
-  document.getElementById("enemyHpText").textContent = activeBattle.online ? `${activeBattle.onlineScore} pt` : `${activeBattle.enemyHp}/${activeBattle.enemyMaxHp}`;
+  document.getElementById("enemyHpText").textContent = `${activeBattle.enemyHp}/${activeBattle.enemyMaxHp}`;
 
   const enemyNameEl = document.getElementById("enemyNameText");
   const enemyProgEl = document.getElementById("enemyProgressText");
   const ballsEl = document.getElementById("enemyBalls");
   if (activeBattle.online) {
-    if (enemyNameEl) enemyNameEl.textContent = `⚔️ ${activeBattle.oppName} (${activeBattle.oppScore}pt)`;
-    if (enemyProgEl) enemyProgEl.textContent = `${Math.min(activeBattle.qIdx, activeBattle.queue.length)}/${activeBattle.queue.length}問`;
-    if (ballsEl) ballsEl.textContent = activeBattle.oppDone ? "✅完了" : `相手${activeBattle.oppIdx}/${activeBattle.queue.length}`;
+    if (enemyNameEl) enemyNameEl.textContent = `⚔️ ${activeBattle.oppName}`;
+    if (enemyProgEl) enemyProgEl.textContent = `第 ${Math.min((activeBattle.currentQIdx || 0) + 1, activeBattle.queue.length)}/${activeBattle.queue.length} 問`;
+    if (ballsEl) ballsEl.textContent = `${activeBattle.onlineScore}pt vs ${activeBattle.oppScore}pt`;
   } else {
     if (enemyNameEl) enemyNameEl.textContent = "試練の守護者";
     if (enemyProgEl) enemyProgEl.textContent = `${activeBattle.enemyWave}/${activeBattle.enemyMaxWave}`;
@@ -5338,6 +5341,7 @@ function renderNextQuestion() {
     activeBattle.queue = buildQuestionQueue(activeBattle.subj, activeBattle.mode, activeBattle.diff);
     activeBattle.qIdx = 0;
   }
+  activeBattle.currentQIdx = activeBattle.qIdx;
   const q = activeBattle.queue[activeBattle.qIdx++];
   activeBattle.currentQ = q;
   activeBattle.locked = false;
@@ -5424,69 +5428,110 @@ function renderNextQuestion() {
   }
 }
 
-async function pushOnlineBattleProgress(isDone) {
+async function submitOnlineTurnAnswer(isCorrect, dmg, selfDmg, qIdx, gainedScore) {
   if (!onlineBattleSession || !fbDb || !activeBattle) return;
   const role = onlineBattleSession.role;
+  const oppRole = role === "host" ? "guest" : "host";
   const docRef = fbDb.collection("players").doc(HISTO_ROOM_PREFIX + onlineBattleSession.roomCode);
+  const evId = `${Date.now()}_${role}_${qIdx}_${isCorrect ? "ok" : "ng"}`;
   try {
     await withTimeout(fbDb.runTransaction(async tx => {
       const snap = await tx.get(docRef);
       if (!snap.exists) return;
-      tx.update(docRef, {
-        isSystemDoc: true,
-        updatedAt: Date.now(),
-        [role]: {
-          uid: onlineBattleSession.uid,
-          sid: ONLINE_TAB_SESSION_ID,
-          code: gameState.friendCode,
-          name: sanitizePlainText(gameState.playerName, 16) || "名もなき探究者",
-          score: clampInt(activeBattle.onlineScore, 0, 9999, 0),
-          idx: clampInt(activeBattle.qIdx, 0, activeBattle.queue.length, 0),
-          done: Boolean(isDone),
-          updatedAt: Date.now()
+      const d = snap.data() || {};
+      const curMe = { ...(d[role] || {}) };
+      const curOpp = { ...(d[oppRole] || {}) };
+      const sharedIdx = Math.max(clampInt(curMe.idx, 0, 20, 0), clampInt(curOpp.idx, 0, 20, 0));
+
+      // すでに相手がこの問題に正解して次へ進んでいた場合は二重ダメージを防ぐ
+      if (sharedIdx > qIdx) return;
+
+      const totalQ = Array.isArray(d.questions) ? d.questions.length : 10;
+      const myName = sanitizePlainText(gameState.playerName, 16) || "名もなき探究者";
+
+      if (isCorrect) {
+        const oppNewHp = Math.max(0, clampInt(curOpp.hp, 0, 99999, 300) - dmg);
+        const nextIdx = qIdx + 1;
+        const isEnded = oppNewHp <= 0 || nextIdx >= totalQ;
+        curMe.uid = onlineBattleSession.uid;
+        curMe.sid = ONLINE_TAB_SESSION_ID;
+        curMe.code = gameState.friendCode;
+        curMe.name = myName;
+        curMe.score = clampInt(curMe.score, 0, 99999, 0) + gainedScore;
+        curMe.idx = nextIdx;
+        curMe.done = isEnded;
+        curMe.lastEvent = { id: evId, type: "hit", dmg, byName: myName, qIdx };
+        curMe.updatedAt = Date.now();
+
+        curOpp.hp = oppNewHp;
+        curOpp.idx = Math.max(clampInt(curOpp.idx, 0, 20, 0), nextIdx);
+        if (isEnded) curOpp.done = true;
+
+        tx.update(docRef, {
+          isSystemDoc: true,
+          updatedAt: Date.now(),
+          [role]: curMe,
+          [oppRole]: curOpp
+        });
+      } else {
+        const myNewHp = Math.max(0, clampInt(curMe.hp, 0, 99999, 300) - selfDmg);
+        const oppMissedSame = clampInt(curOpp.missIdx, -1, 20, -1) === qIdx;
+        const nextIdx = oppMissedSame ? qIdx + 1 : clampInt(curMe.idx, 0, 20, 0);
+        const isEnded = myNewHp <= 0 || nextIdx >= totalQ;
+
+        curMe.uid = onlineBattleSession.uid;
+        curMe.sid = ONLINE_TAB_SESSION_ID;
+        curMe.code = gameState.friendCode;
+        curMe.name = myName;
+        curMe.hp = myNewHp;
+        curMe.missIdx = qIdx;
+        curMe.idx = nextIdx;
+        curMe.done = isEnded;
+        curMe.lastEvent = { id: evId, type: oppMissedSame ? "both_miss" : "miss", dmg: selfDmg, byName: myName, qIdx };
+        curMe.updatedAt = Date.now();
+
+        if (oppMissedSame) {
+          curOpp.idx = Math.max(clampInt(curOpp.idx, 0, 20, 0), nextIdx);
+          if (isEnded) curOpp.done = true;
         }
-      });
+
+        tx.update(docRef, {
+          isSystemDoc: true,
+          updatedAt: Date.now(),
+          [role]: curMe,
+          [oppRole]: curOpp
+        });
+      }
     }), 8000, "通信対戦同期");
   } catch (err) {
     showToast(`通信同期エラー: ${formatFirestoreError(err)}`);
   }
 }
 
-async function finishOnlineArenaBattle() {
-  if (!activeBattle || !activeBattle.online) return;
-  if (activeBattle.timerId) clearInterval(activeBattle.timerId);
-  activeBattle.locked = true;
-  await pushOnlineBattleProgress(true);
-  const myScore = clampInt(activeBattle.onlineScore, 0, 9999, 0);
-  const oppName = activeBattle.oppName || "対戦相手";
-  const oppScore = clampInt(activeBattle.oppScore, 0, 9999, 0);
-  const oppDone = Boolean(activeBattle.oppDone);
+function finishOnlineArenaBattleFromRoom(roomData) {
+  if (!onlineBattleSession) return;
+  if (activeBattle?.timerId) clearInterval(activeBattle.timerId);
+  if (activeBattle?.onlineAdvanceTimer) clearTimeout(activeBattle.onlineAdvanceTimer);
+  const role = onlineBattleSession.role;
+  const oppRole = role === "host" ? "guest" : "host";
+  const me = roomData?.[role] || {};
+  const opp = roomData?.[oppRole] || {};
+  const myHp = clampInt(me.hp, 0, 99999, activeBattle ? activeBattle.playerHp : 0);
+  const oppHp = clampInt(opp.hp, 0, 99999, activeBattle ? activeBattle.enemyHp : 0);
+  const myScore = clampInt(me.score, 0, 99999, activeBattle ? activeBattle.onlineScore : 0);
+  const oppScore = clampInt(opp.score, 0, 99999, 0);
+  const oppName = sanitizePlainText(opp.name, 16) || "対戦相手";
   activeBattle = null;
 
-  if (oppDone && onlineBattleSession) {
-    showOnlineBattleResultModal(myScore, oppName, oppScore);
-  } else {
-    openModal("🌐 通信対戦：回答完了！", `
-      <div id="onlineBattleRoomArea" style="display:flex; flex-direction:column; gap:10px;">
-        <div style="text-align:center; padding:14px; background:#f0f9ff; border-radius:12px;">
-          <div style="font-weight:900; color:#0369a1;">✅ 全問回答完了！（あなたのスコア: ${myScore}pt）</div>
-          <div style="font-size:0.8rem; color:var(--text-sub); margin-top:4px;">${escapeHtml(oppName)} さんの回答が終わると自動で勝敗が表示されます...</div>
-        </div>
-        <button class="btn btn-ghost" id="btnLeaveOnlineAfterFinish">退室して戻る</button>
-      </div>
-    `);
-    document.getElementById("btnLeaveOnlineAfterFinish")?.addEventListener("click", () => {
-      leaveOnlineBattleRoom();
-      closeModal();
-      renderBattleDrill();
-    });
-  }
-}
+  let win = false;
+  let draw = false;
+  if (oppHp <= 0 && myHp > 0) win = true;
+  else if (myHp <= 0 && oppHp > 0) win = false;
+  else if (myHp !== oppHp) win = myHp > oppHp;
+  else if (myScore !== oppScore) win = myScore > oppScore;
+  else draw = true;
 
-function showOnlineBattleResultModal(myScore, oppName, oppScore) {
-  const win = myScore > oppScore;
-  const draw = myScore === oppScore;
-  if (onlineBattleSession && !onlineBattleSession.rewarded) {
+  if (!onlineBattleSession.rewarded) {
     onlineBattleSession.rewarded = true;
     const bonusIntel = win ? 250 : draw ? 140 : 80;
     const bonusKoban = win ? 8 : draw ? 5 : 3;
@@ -5500,10 +5545,12 @@ function showOnlineBattleResultModal(myScore, oppName, oppScore) {
     saveState();
     updateHeaderUI();
   }
+
   openModal("🌐 通信対戦 結果発表！", `
     <div style="text-align:center; padding:12px; border-radius:12px; background:${win ? "#dcfce7" : draw ? "#fef9c3" : "#fee2e2"}; border:2px solid ${win ? "#16a34a" : draw ? "#eab308" : "#ef4444"};">
       <div style="font-size:1.5rem; font-weight:900;">${win ? "🏆 勝利！！" : draw ? "🤝 引き分け！" : "💥 敗北..."}</div>
-      <div style="margin:6px 0; font-weight:800;">あなた: ${myScore}pt vs ${escapeHtml(oppName)}: ${oppScore}pt</div>
+      <div style="margin:6px 0; font-weight:800;">残りHP：あなた ${myHp} vs ${escapeHtml(oppName)} ${oppHp}</div>
+      <div style="font-size:0.82rem; color:#334155; margin-bottom:4px;">スコア：あなた ${myScore}pt vs ${oppScore}pt</div>
       <div style="font-size:0.82rem; color:var(--text-sub);">獲得報酬：<strong>+${win ? 250 : draw ? 140 : 80} 📜 資料</strong> ／ <strong>+${win ? 8 : draw ? 5 : 3} 🪙 メダル</strong></div>
     </div>
     <button class="btn btn-gold" id="btnOnlineResultOk">戻る</button>
@@ -5515,10 +5562,23 @@ function showOnlineBattleResultModal(myScore, oppName, oppScore) {
   });
 }
 
-function handleQuizAnswer(isCorrect, rawQ, expText) {
+function finishOnlineArenaBattle() {
+  if (!activeBattle || !activeBattle.online) return;
+  finishOnlineArenaBattleFromRoom({
+    [onlineBattleSession.role]: { hp: activeBattle.playerHp, score: activeBattle.onlineScore },
+    [onlineBattleSession.role === "host" ? "guest" : "host"]: { name: activeBattle.oppName, hp: activeBattle.enemyHp, score: activeBattle.oppScore }
+  });
+}
+
+function handleQuizAnswer(isCorrect, rawQ, expText, customDmg = null) {
   if (!activeBattle || activeBattle.locked) return;
   activeBattle.locked = true;
   if (activeBattle.timerId) clearInterval(activeBattle.timerId);
+  let dealtDmg = 0;
+  let gainedScore = 0;
+  const eDmg = 28;
+  const answeredQIdx = activeBattle.currentQIdx || 0;
+
   if (isCorrect) {
     SoundFX.correct();
     activeBattle.combo += 1;
@@ -5529,20 +5589,19 @@ function handleQuizAnswer(isCorrect, rawQ, expText) {
     const elapsed = (performance.now() - (activeBattle.qStartAt || performance.now())) / 1000;
     const leftRatio = Math.max(0, 1 - elapsed / (activeBattle.qMaxSec || 12));
     const speedMult = 1.0 + leftRatio * 0.5;
-    const dmg = Math.floor(activeBattle.teamAtk * (0.65 + activeBattle.combo * 0.12) * speedMult);
-    activeBattle.enemyHp = Math.max(0, activeBattle.enemyHp - dmg);
+    dealtDmg = customDmg !== null ? customDmg : Math.floor(activeBattle.teamAtk * (0.65 + activeBattle.combo * 0.12) * speedMult);
+    activeBattle.enemyHp = Math.max(0, activeBattle.enemyHp - dealtDmg);
     if (activeBattle.online) {
-      const gained = Math.round(100 * speedMult);
-      activeBattle.onlineScore = (activeBattle.onlineScore || 0) + gained;
-      showToast(`⚔️ 正解！ +${gained}pt (${dmg} ダメージ / ${activeBattle.combo}コンボ)`);
+      gainedScore = Math.round(100 * speedMult);
+      activeBattle.onlineScore = (activeBattle.onlineScore || 0) + gainedScore;
+      showToast(`⚔️ 先制正解！ 相手に ${dealtDmg} ダメージ！ (+${gainedScore}pt)`);
     } else {
-      showToast(`⚔️ 正解！ ${dmg} ダメージ！ (x${speedMult.toFixed(2)}早押し / ${activeBattle.combo}コンボ)`);
+      showToast(`⚔️ 正解！ ${dealtDmg} ダメージ！ (x${speedMult.toFixed(2)}早押し / ${activeBattle.combo}コンボ)`);
     }
   } else {
     SoundFX.wrong();
     activeBattle.combo = 0;
     gameState.stats.wrongCount += 1;
-    const eDmg = 28;
     activeBattle.playerHp = Math.max(0, activeBattle.playerHp - eDmg);
     showToast(`💥 不正解… ${eDmg} ダメージ！`);
     // 復習ノートへ自動追加（重複回避）
@@ -5562,8 +5621,7 @@ function handleQuizAnswer(isCorrect, rawQ, expText) {
   updateBattleHUD();
 
   if (activeBattle.online) {
-    const isFinished = activeBattle.playerHp <= 0 || activeBattle.qIdx >= activeBattle.queue.length;
-    if (!isFinished) pushOnlineBattleProgress(false);
+    submitOnlineTurnAnswer(isCorrect, dealtDmg, eDmg, answeredQIdx, gainedScore);
   }
 
   const box = document.getElementById("quizBox");
@@ -5572,18 +5630,19 @@ function handleQuizAnswer(isCorrect, rawQ, expText) {
   info.innerHTML = `<strong>解説：</strong>${escapeHtml(expText || "")}`;
   box.appendChild(info);
 
+  if (activeBattle.online) {
+    // オンライン戦は Firestore の onSnapshot 同期で次の問題／結果へ進む（不正解で片方だけ答えた場合は相手待ち表示）
+    if (!isCorrect && activeBattle.playerHp > 0) {
+      const waitMsg = document.createElement("div");
+      waitMsg.style.cssText = "margin-top:6px; font-size:0.78rem; font-weight:800; color:#0369a1; text-align:center;";
+      waitMsg.textContent = "⏳ 相手が回答中（どちらかが正解すると次の問題へ進みます）";
+      box.appendChild(waitMsg);
+    }
+    return;
+  }
+
   setTimeout(() => {
     if (!activeBattle) return;
-    if (activeBattle.online) {
-      if (activeBattle.playerHp <= 0 || activeBattle.qIdx >= activeBattle.queue.length) {
-        finishOnlineArenaBattle();
-      } else {
-        if (activeBattle.enemyHp <= 0) activeBattle.enemyHp = activeBattle.enemyMaxHp;
-        updateBattleHUD();
-        renderNextQuestion();
-      }
-      return;
-    }
     if (activeBattle.playerHp <= 0) {
       activeBattle = null;
       showToast("敗北してしまった…復習ノートで特訓しよう！");
@@ -6100,7 +6159,7 @@ function pickOnlineBattleQuestions(subjectKey) {
     const j = Math.floor(Math.random() * (i + 1));
     [copied[i], copied[j]] = [copied[j], copied[i]];
   }
-  return copied.slice(0, 5).map(item => ({
+  return copied.slice(0, 10).map(item => ({
     q: sanitizePlainText(item.q, 200),
     c: Array.isArray(item.c) ? item.c.slice(0, 4).map(x => sanitizePlainText(x, 80)) : [],
     a: clampInt(item.a, 0, 3, 0),
@@ -6151,23 +6210,62 @@ function renderOnlineBattleRoomUI(roomData) {
     return;
   }
 
-  // 3. バトル中に相手の状態が変わったらHUDをリアルタイム更新
+  // 3. バトル中に相手または自分の最新状態をリアルタイム反映し、問題進行＆決着を同期
+  const sharedIdx = Math.max(clampInt(me.idx, 0, totalQ, 0), clampInt(opp.idx, 0, totalQ, 0));
+  const myHp = clampInt(me.hp, 0, 99999, 100);
+  const oppHp = clampInt(opp.hp, 0, 99999, 100);
+
+  if (opp.lastEvent && opp.lastEvent.id && onlineBattleSession.seenEventId !== opp.lastEvent.id) {
+    onlineBattleSession.seenEventId = opp.lastEvent.id;
+    const ev = opp.lastEvent;
+    if (ev.type === "hit") {
+      SoundFX.wrong();
+      showToast(`⚡ ${sanitizePlainText(opp.name, 16)} が先制正解！ あなたに ${clampInt(ev.dmg, 0, 9999, 0)} ダメージ！`);
+    } else if (ev.type === "miss") {
+      showToast(`💥 ${sanitizePlainText(opp.name, 16)} が不正解で ${clampInt(ev.dmg, 0, 9999, 0)} ダメージ！`);
+    } else if (ev.type === "both_miss") {
+      showToast("😅 お互いに不正解！次の問題へ進みます");
+    }
+  }
+
   if (activeBattle && activeBattle.online) {
+    activeBattle.playerHp = myHp;
+    activeBattle.enemyHp = oppHp;
+    activeBattle.onlineScore = clampInt(me.score, 0, 99999, activeBattle.onlineScore);
     activeBattle.oppName = sanitizePlainText(opp.name, 16) || "対戦相手";
-    activeBattle.oppScore = clampInt(opp.score, 0, 9999, 0);
+    activeBattle.oppScore = clampInt(opp.score, 0, 99999, 0);
     activeBattle.oppIdx = clampInt(opp.idx, 0, totalQ, 0);
     activeBattle.oppDone = Boolean(opp.done);
     updateBattleHUD();
+
+    if (myHp <= 0 || oppHp <= 0 || sharedIdx >= totalQ || (me.done && opp.done)) {
+      if (!activeBattle.onlineAdvanceTimer) {
+        activeBattle.locked = true;
+        if (activeBattle.timerId) clearInterval(activeBattle.timerId);
+        activeBattle.onlineAdvanceTimer = setTimeout(() => {
+          finishOnlineArenaBattleFromRoom(roomData);
+        }, 700);
+      }
+      return;
+    }
+
+    if (sharedIdx > (activeBattle.currentQIdx || 0) && !activeBattle.onlineAdvanceTimer) {
+      activeBattle.locked = true;
+      if (activeBattle.timerId) clearInterval(activeBattle.timerId);
+      activeBattle.onlineAdvanceTimer = setTimeout(() => {
+        if (!activeBattle || !activeBattle.online) return;
+        activeBattle.onlineAdvanceTimer = null;
+        activeBattle.qIdx = sharedIdx;
+        updateBattleHUD();
+        renderNextQuestion();
+      }, 900);
+    }
     return;
   }
 
-  // 4. 自分が終了済みで、相手も終わったら結果モーダルを表示
-  if (me.done && opp.done) {
-    showOnlineBattleResultModal(
-      clampInt(me.score, 0, 9999, 0),
-      sanitizePlainText(opp.name, 16) || "対戦相手",
-      clampInt(opp.score, 0, 9999, 0)
-    );
+  // 4. バトル画面終了後に結果モーダルを同期
+  if (myHp <= 0 || oppHp <= 0 || sharedIdx >= totalQ || (me.done && opp.done)) {
+    finishOnlineArenaBattleFromRoom(roomData);
   }
 }
 
@@ -6184,7 +6282,7 @@ function openOnlineBattleModal() {
 
   openModal("🌐 フレンド・合言葉通信対戦", `
     <p style="font-size:0.84rem; color:var(--text-sub); margin:0;">
-      「部屋を立てる」か「部屋に入る」を選んで、友達と5問早押しスコア勝負！
+      「部屋を立てる」か「部屋に入る」を選んで、友達とリアルタイム早押しバトル！
     </p>
     <div id="onlineBattleRoomArea" style="display:flex; flex-direction:column; gap:10px;">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
@@ -6280,14 +6378,23 @@ function openOnlineBattleModal() {
         const now = Date.now();
         const data = snap.exists ? (snap.data() || {}) : null;
         const isExpired = !data || (now - clampInt(data.updatedAt, 0, 9999999999999, 0) > 30 * 60 * 1000) || (data.host?.done && data.guest?.done);
+        const partyIds = gameState.party.length > 0 ? gameState.party : [Object.keys(gameState.ownedHeroes)[0]];
+        let myTeamHp = 0;
+        partyIds.forEach(pid => { myTeamHp += getHeroComputedStats(pid).hp; });
+        myTeamHp = Math.max(100, myTeamHp);
+
         const myInfo = {
           uid: myUid,
           sid: ONLINE_TAB_SESSION_ID,
           code: gameState.friendCode,
           name: sanitizePlainText(gameState.playerName, 16) || "名もなき探究者",
+          hp: myTeamHp,
+          maxHp: myTeamHp,
           score: 0,
           idx: 0,
+          missIdx: -1,
           done: false,
+          lastEvent: null,
           updatedAt: now
         };
 
@@ -6839,6 +6946,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!activeBattle || activeBattle.spGauge < 100 || activeBattle.locked) return;
     activeBattle.spGauge = 0;
     const dmg = activeBattle.teamAtk * 2;
+    if (activeBattle.online) {
+      SoundFX.evolve();
+      handleQuizAnswer(true, null, `⚡ 奥義炸裂！相手に ${dmg} の超特大ダメージ！`, dmg);
+      return;
+    }
     activeBattle.enemyHp = Math.max(0, activeBattle.enemyHp - dmg);
     SoundFX.evolve();
     updateBattleHUD();
