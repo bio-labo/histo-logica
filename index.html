@@ -1303,7 +1303,7 @@ async function syncMyScoreToCloud(silent = true) {
   const check = validatePlayerName(gameState.playerName);
   if (!check.ok) return false;
   const user = await ensureFirebaseAuth();
-  if (!user) return false;
+  const myUid = sanitizePlainText(user?.uid || ("ANON_" + gameState.friendCode), 64);
 
   const docRef = fbDb.collection("players").doc(HISTO_RANKING_DOC_ID);
   const myEntry = {
@@ -1313,7 +1313,7 @@ async function syncMyScoreToCloud(silent = true) {
     score: getMyRankingScore(),
     winCount: clampInt(gameState.stats.winCount, 0, 9999999, 0),
     correctCount: clampInt(gameState.stats.correctCount, 0, 9999999, 0),
-    uid: sanitizePlainText(user.uid, 64),
+    uid: myUid,
     updatedAt: Date.now()
   };
 
@@ -6193,10 +6193,7 @@ function openOnlineBattleModal() {
     if (statusEl) statusEl.textContent = mode === "host" ? "⏳ 部屋を作成中..." : "⏳ 部屋を検索・入室中...";
 
     const user = await ensureFirebaseAuth();
-    if (!user) {
-      if (statusEl) statusEl.textContent = `❌ 接続失敗: ${fbLastError || "認証エラー"}`;
-      return;
-    }
+    const myUid = sanitizePlainText(user?.uid || ("ANON_" + ONLINE_TAB_SESSION_ID), 64);
 
     const docRef = fbDb.collection("players").doc(HISTO_ROOM_PREFIX + pass);
     try {
@@ -6207,7 +6204,7 @@ function openOnlineBattleModal() {
         const data = snap.exists ? (snap.data() || {}) : null;
         const isExpired = !data || (now - clampInt(data.updatedAt, 0, 9999999999999, 0) > 30 * 60 * 1000) || (data.host?.done && data.guest?.done);
         const myInfo = {
-          uid: sanitizePlainText(user.uid, 64),
+          uid: myUid,
           sid: ONLINE_TAB_SESSION_ID,
           code: gameState.friendCode,
           name: sanitizePlainText(gameState.playerName, 16) || "名もなき探究者",
@@ -6251,7 +6248,7 @@ function openOnlineBattleModal() {
       onlineBattleSession = {
         roomCode: pass,
         role: assignedRole,
-        uid: sanitizePlainText(user.uid, 64),
+        uid: myUid,
         renderedIdx: -1,
         answering: false,
         rewarded: false,
@@ -6321,11 +6318,7 @@ async function renderRankingScreen() {
   }
 
   note.textContent = "⏳ 全国オンラインランキングを取得中...";
-  const user = await ensureFirebaseAuth();
-  if (!user) {
-    note.textContent = `🟡 ローカル表示中（${fbLastError || "オフライン"}）`;
-    return;
-  }
+  await ensureFirebaseAuth();
 
   try {
     await syncMyScoreToCloud(true);
