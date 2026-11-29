@@ -5883,6 +5883,18 @@ function openModalByKey(key) {
 
 let onlineBattleUnsub = null;
 let onlineBattleSession = null;
+const ONLINE_TAB_SESSION_ID = (() => {
+  try {
+    let sid = sessionStorage.getItem("HISTO_TAB_SID");
+    if (!sid) {
+      sid = "S_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      sessionStorage.setItem("HISTO_TAB_SID", sid);
+    }
+    return sid;
+  } catch (_) {
+    return "S_" + Math.random().toString(36).slice(2, 10);
+  }
+})();
 
 function leaveOnlineBattleRoom() {
   if (onlineBattleUnsub) {
@@ -5893,9 +5905,16 @@ function leaveOnlineBattleRoom() {
 }
 
 function pickOnlineBattleQuestions(subjectKey) {
-  const pool = Array.isArray(QUIZ_POOL[subjectKey]) && QUIZ_POOL[subjectKey].length >= 5
-    ? QUIZ_POOL[subjectKey]
-    : QUIZ_POOL.nihonshi;
+  let pool = [];
+  if (subjectKey === "all") {
+    for (const k of Object.keys(SUBJECTS)) {
+      if (Array.isArray(QUIZ_POOL[k])) pool = pool.concat(QUIZ_POOL[k]);
+    }
+  } else if (Array.isArray(QUIZ_POOL[subjectKey]) && QUIZ_POOL[subjectKey].length >= 5) {
+    pool = QUIZ_POOL[subjectKey];
+  } else {
+    pool = QUIZ_POOL.nihonshi;
+  }
   const copied = [...pool];
   for (let i = copied.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -5980,9 +5999,17 @@ function renderOnlineBattleRoomUI(roomData) {
   if (!opp || !opp.name) {
     box.innerHTML = `
       ${oppStatusHtml}
-      <p style="font-size:0.8rem; color:var(--text-sub); margin:4px 0;">友達が同じ合言葉（<strong>${escapeHtml(onlineBattleSession.roomCode)}</strong>）で入室すると自動でクイズが始まります。</p>
+      <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px; text-align:center;">
+        <div style="font-size:0.76rem; color:#92400e; font-weight:800;">フレンドにこの合言葉を伝えて「部屋に入る」から入室してもらおう！</div>
+        <div style="font-size:1.5rem; font-weight:900; letter-spacing:4px; color:#b45309; margin:4px 0;">${escapeHtml(onlineBattleSession.roomCode)}</div>
+        <button class="btn btn-sm btn-gold" id="btnCopyRoomPass">📋 合言葉をコピー</button>
+      </div>
       <button class="btn btn-ghost" id="btnLeaveOnlineRoom">キャンセルして戻る</button>
     `;
+    document.getElementById("btnCopyRoomPass")?.addEventListener("click", () => {
+      navigator.clipboard?.writeText(onlineBattleSession.roomCode).catch(() => {});
+      showToast(`合言葉「${onlineBattleSession.roomCode}」をコピーしました！`);
+    });
     document.getElementById("btnLeaveOnlineRoom")?.addEventListener("click", () => {
       leaveOnlineBattleRoom();
       openOnlineBattleModal();
@@ -6048,6 +6075,7 @@ function renderOnlineBattleRoomUI(roomData) {
             updatedAt: Date.now(),
             [role]: {
               uid: onlineBattleSession.uid,
+              sid: ONLINE_TAB_SESSION_ID,
               code: gameState.friendCode,
               name: gameState.playerName,
               score: nextScore,
@@ -6067,39 +6095,101 @@ function renderOnlineBattleRoomUI(roomData) {
 
 function openOnlineBattleModal() {
   leaveOnlineBattleRoom();
+  const friendChipsHtml = gameState.friends.length > 0
+    ? `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px;">
+         <div style="font-size:0.74rem; font-weight:800; color:#475569; margin-bottom:4px;">👥 登録済みフレンド（合言葉を共有して対戦しよう）</div>
+         <div style="display:flex; gap:5px; flex-wrap:wrap;">
+           ${gameState.friends.map(f => `<span style="font-size:0.74rem; background:#ffffff; border:1px solid #cbd5e1; border-radius:999px; padding:2px 8px; font-weight:700;">🤝 ${escapeHtml(f.name)}</span>`).join("")}
+         </div>
+       </div>`
+    : `<div style="font-size:0.74rem; color:var(--text-sub); background:#f8fafc; border-radius:8px; padding:6px 8px;">💡 メニューの「フレンド」から友達を登録しておくと、ここで対戦相手を確認できます。</div>`;
+
   openModal("🌐 フレンド・合言葉通信対戦", `
     <p style="font-size:0.84rem; color:var(--text-sub); margin:0;">
-      4桁の合言葉で友達と5問早押しスコア勝負！相手と同じ問題が出題されます。
+      「部屋を立てる」か「部屋に入る」を選んで、友達と5問早押しスコア勝負！
     </p>
-    <div id="onlineBattleRoomArea" style="display:flex; flex-direction:column; gap:8px;">
-      <div style="display:flex; gap:6px;">
-        <input id="inpRoomPass" type="text" maxlength="4" inputmode="numeric" placeholder="4桁の合言葉 (例: 7777)" style="flex:1; padding:8px; border-radius:8px; border:2px solid #cbd5e1; background:#ffffff; color:#0f172a;">
-        <select id="selOnlineSubject" style="padding:8px; border-radius:8px; border:2px solid #cbd5e1; background:#ffffff; color:#0f172a;">
-          <option value="nihonshi">日本史</option>
-          <option value="sekaishi">世界史</option>
-          <option value="chiri">地理</option>
-          <option value="seikei">政経</option>
-          <option value="kobun">古文</option>
-          <option value="kanbun">漢文</option>
-          <option value="kanji">漢字</option>
-        </select>
+    <div id="onlineBattleRoomArea" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+        <button class="btn btn-gold" id="btnModeHost">🏠 部屋を立てる</button>
+        <button class="btn btn-ghost" id="btnModeGuest">🚪 部屋に入る</button>
       </div>
-      <button class="btn btn-gold" id="btnJoinOnlineRoom">🚀 ルーム作成 / 入室して対戦</button>
+
+      <div id="panelOnlineHost" style="display:flex; flex-direction:column; gap:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px;">
+        <div style="font-size:0.78rem; font-weight:900; color:#92400e;">🏠 ホストとして部屋を作成</div>
+        <select id="selOnlineSubject" style="width:100%; box-sizing:border-box; padding:8px; border-radius:8px; border:2px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700;">
+          <option value="all">🌈 全8教科ミックス</option>
+          <option value="nihonshi">🏯 日本史</option>
+          <option value="sekaishi">🌍 世界史</option>
+          <option value="chiri">🗺️ 地理</option>
+          <option value="koumin">⚖️ 公民</option>
+          <option value="gendaibun">📖 現代文</option>
+          <option value="kobun">📜 古文</option>
+          <option value="kanbun">🎋 漢文</option>
+          <option value="kanji">✍️ 漢字・熟語</option>
+        </select>
+        <div style="display:flex; gap:6px;">
+          <input id="inpHostRoomPass" type="text" maxlength="4" inputmode="numeric" placeholder="4桁の合言葉 (例: 7777)" style="flex:1; min-width:0; padding:8px; border-radius:8px; border:2px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:800;">
+          <button class="btn btn-sm btn-ghost" id="btnGenRoomPass" type="button">🎲 自動生成</button>
+        </div>
+        <button class="btn btn-gold" id="btnCreateOnlineRoom">🏠 この合言葉で部屋を立てる</button>
+      </div>
+
+      <div id="panelOnlineGuest" style="display:none; flex-direction:column; gap:8px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px;">
+        <div style="font-size:0.78rem; font-weight:900; color:#0369a1;">🚪 友達が立てた部屋に入室</div>
+        <input id="inpGuestRoomPass" type="text" maxlength="4" inputmode="numeric" placeholder="友達から聞いた4桁の合言葉" style="width:100%; box-sizing:border-box; padding:8px; border-radius:8px; border:2px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:800;">
+        <button class="btn btn-emerald" id="btnJoinGuestRoom">🚪 部屋に入って対戦開始</button>
+      </div>
+
       <div id="onlineRoomStatusMsg" style="font-size:0.78rem; color:var(--text-sub);"></div>
-      <hr style="border:none; border-top:1px solid #e2e8f0; width:100%;">
+      ${friendChipsHtml}
+      <hr style="border:none; border-top:1px solid #e2e8f0; width:100%; margin:2px 0;">
       <button class="btn btn-indigo" id="btnMockOnlineMatch">模擬オンライン戦（AIライバルと早押し練習）</button>
     </div>
   `);
 
-  document.getElementById("btnJoinOnlineRoom")?.addEventListener("click", async () => {
-    const pass = sanitizePlainText(document.getElementById("inpRoomPass").value, 4);
-    const subj = document.getElementById("selOnlineSubject").value || "nihonshi";
-    const statusEl = document.getElementById("onlineRoomStatusMsg");
+  const btnHost = document.getElementById("btnModeHost");
+  const btnGuest = document.getElementById("btnModeGuest");
+  const panelHost = document.getElementById("panelOnlineHost");
+  const panelGuest = document.getElementById("panelOnlineGuest");
+  const statusEl = document.getElementById("onlineRoomStatusMsg");
+
+  btnHost?.addEventListener("click", () => {
+    SoundFX.tap();
+    btnHost.className = "btn btn-gold";
+    btnGuest.className = "btn btn-ghost";
+    panelHost.style.display = "flex";
+    panelGuest.style.display = "none";
+    if (statusEl) statusEl.textContent = "";
+  });
+
+  btnGuest?.addEventListener("click", () => {
+    SoundFX.tap();
+    btnHost.className = "btn btn-ghost";
+    btnGuest.className = "btn btn-emerald";
+    panelHost.style.display = "none";
+    panelGuest.style.display = "flex";
+    if (statusEl) statusEl.textContent = "";
+  });
+
+  document.getElementById("btnGenRoomPass")?.addEventListener("click", () => {
+    const rnd = String(1000 + Math.floor(Math.random() * 9000));
+    const inp = document.getElementById("inpHostRoomPass");
+    if (inp) inp.value = rnd;
+    SoundFX.tap();
+  });
+
+  const enterOnlineRoom = async (mode) => {
+    const passRaw = mode === "host"
+      ? document.getElementById("inpHostRoomPass")?.value
+      : document.getElementById("inpGuestRoomPass")?.value;
+    const pass = sanitizePlainText(passRaw || "", 4);
+    const subj = document.getElementById("selOnlineSubject")?.value || "all";
+
     if (!isSafeRoomCode(pass)) {
       return showToast("合言葉は4桁の半角数字で入力してください（例: 7777）");
     }
     if (!fbDb) return showToast("Firebaseが初期化されていません");
-    if (statusEl) statusEl.textContent = "⏳ ルームに接続中...";
+    if (statusEl) statusEl.textContent = mode === "host" ? "⏳ 部屋を作成中..." : "⏳ 部屋を検索・入室中...";
 
     const user = await ensureFirebaseAuth();
     if (!user) {
@@ -6109,7 +6199,7 @@ function openOnlineBattleModal() {
 
     const docRef = fbDb.collection("players").doc(HISTO_ROOM_PREFIX + pass);
     try {
-      let assignedRole = "host";
+      let assignedRole = mode;
       await withTimeout(fbDb.runTransaction(async tx => {
         const snap = await tx.get(docRef);
         const now = Date.now();
@@ -6117,6 +6207,7 @@ function openOnlineBattleModal() {
         const isExpired = !data || (now - clampInt(data.updatedAt, 0, 9999999999999, 0) > 30 * 60 * 1000) || (data.host?.done && data.guest?.done);
         const myInfo = {
           uid: sanitizePlainText(user.uid, 64),
+          sid: ONLINE_TAB_SESSION_ID,
           code: gameState.friendCode,
           name: sanitizePlainText(gameState.playerName, 16) || "名もなき探究者",
           score: 0,
@@ -6124,7 +6215,11 @@ function openOnlineBattleModal() {
           done: false,
           updatedAt: now
         };
-        if (isExpired) {
+
+        if (mode === "host") {
+          if (!isExpired && data.host && data.host.sid !== ONLINE_TAB_SESSION_ID) {
+            throw new Error("この合言葉は現在ほかの人が使用中です（別の番号か🎲自動生成をお試しください）");
+          }
           assignedRole = "host";
           tx.set(docRef, {
             isSystemDoc: true,
@@ -6136,16 +6231,21 @@ function openOnlineBattleModal() {
             host: myInfo,
             guest: null
           });
-        } else if (data.host?.uid === myInfo.uid) {
-          assignedRole = "host";
-          tx.update(docRef, { isSystemDoc: true, updatedAt: now });
-        } else if (!data.guest || data.guest?.uid === myInfo.uid) {
-          assignedRole = "guest";
-          tx.update(docRef, { isSystemDoc: true, updatedAt: now, guest: myInfo });
         } else {
-          throw new Error("この合言葉のルームは満員です（別の番号をお試しください）");
+          if (isExpired || !data?.host) {
+            throw new Error("その合言葉の部屋が見つかりません（先に相手が「部屋を立てる」を押してください）");
+          }
+          if (data.host.sid === ONLINE_TAB_SESSION_ID) {
+            assignedRole = "host";
+            tx.update(docRef, { isSystemDoc: true, updatedAt: now });
+          } else if (!data.guest || data.guest.sid === ONLINE_TAB_SESSION_ID) {
+            assignedRole = "guest";
+            tx.update(docRef, { isSystemDoc: true, updatedAt: now, guest: myInfo });
+          } else {
+            throw new Error("この合言葉の部屋はすでに満員です");
+          }
         }
-      }), 8000, "ルーム入室");
+      }), 8000, mode === "host" ? "部屋作成" : "部屋入室");
 
       onlineBattleSession = {
         roomCode: pass,
@@ -6161,7 +6261,6 @@ function openOnlineBattleModal() {
         snap => {
           if (!snap.exists || !onlineBattleSession) return;
           const d = snap.data() || {};
-          // 相手進捗バーのみ更新する場合も考慮
           const oppRole = onlineBattleSession.role === "host" ? "guest" : "host";
           const opp = d[oppRole];
           const me = d[onlineBattleSession.role];
@@ -6183,7 +6282,10 @@ function openOnlineBattleModal() {
     } catch (err) {
       if (statusEl) statusEl.textContent = `❌ ${formatFirestoreError(err)}`;
     }
-  });
+  };
+
+  document.getElementById("btnCreateOnlineRoom")?.addEventListener("click", () => enterOnlineRoom("host"));
+  document.getElementById("btnJoinGuestRoom")?.addEventListener("click", () => enterOnlineRoom("guest"));
 
   document.getElementById("btnMockOnlineMatch")?.addEventListener("click", () => {
     leaveOnlineBattleRoom();
